@@ -17,6 +17,11 @@ type User struct {
 	Password string
 }
 
+type ResponseUser struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+}
+
 func OpenDatabaseConnection(dbuser, dbpass, dbaddr, dbport, dbname string) *sql.DB {
 
 	if dbuser == "" || dbpass == "" || dbaddr == "" || dbport == "" || dbname == "" {
@@ -40,8 +45,8 @@ func OpenDatabaseConnection(dbuser, dbpass, dbaddr, dbport, dbname string) *sql.
 	return db
 }
 
-// Query the user from database and validate the password provided
-func FindUserByUsername(ctx context.Context, db *sql.DB, username, password string) (*User, error) {
+// Query the user from database, validate the password provided, and return the user
+func QueryUserByUsername(ctx context.Context, db *sql.DB, username, password string) (*User, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
@@ -60,6 +65,20 @@ func FindUserByUsername(ctx context.Context, db *sql.DB, username, password stri
 
 	if !match {
 		return nil, argon2id.ErrInvalidHash
+	}
+
+	return &u, nil
+}
+
+func QueryResponseUser(ctx context.Context, db *sql.DB, userID string) (*ResponseUser, error) {
+	queryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	var u ResponseUser
+
+	err := db.QueryRowContext(queryCtx, "SELECT userid, username FROM ass WHERE userid = ? LIMIT 1", userID).Scan(&u.ID, &u.Username)
+	if err != nil {
+		return nil, err
 	}
 
 	return &u, nil
